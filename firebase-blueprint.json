@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "Website": {
+      "title": "Website",
+      "description": "A published or private web project entry created by the site owner.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name of the website.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "url": {
+          "type": "string",
+          "description": "Full HTTP/HTTPS URL to the website.",
+          "minLength": 8,
+          "maxLength": 500,
+          "pattern": "^https?://[a-zA-Z0-9.-]+(:[0-9]+)?([/?#][^\\s]*)?$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Short summary describing what the website does.",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "description": "Classification of the website.",
+          "enum": ["Web App", "Portfolio", "Tool", "E-Commerce", "Blog", "Experiment"],
+          "maxLength": 30
+        },
+        "visibility": {
+          "type": "string",
+          "description": "Whether public visitors can view the website or only the owner.",
+          "enum": ["public", "private"],
+          "maxLength": 10
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner who created this website.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the website was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the website was last updated."
+        }
+      },
+      "required": [
+        "name",
+        "url",
+        "description",
+        "category",
+        "visibility",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized administrator record for role verification.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Role assigned to the administrator.",
+          "enum": ["owner", "admin"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was created."
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/websites/{websiteId}": {
+      "schema": { "$ref": "#/entities/Website" },
+      "description": "Collection of websites built and curated by the owner."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Collection of authorized admin UIDs."
+    }
+  }
+}

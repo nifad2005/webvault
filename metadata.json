@@ -1,0 +1,6 @@
+{
+  "name": "SiteVault — Personal Website Directory",
+  "description": "A curated directory and instant launcher for your web projects with live search and owner-only editing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,115 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerified() && request.auth.token.email == 'nifaduzzaman2005@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidWebsite(data) {
+      return data.keys().hasAll(['name', 'url', 'description', 'category', 'visibility', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'url', 'description', 'category', 'visibility', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 500
+        && data.url.matches('^https?://[a-zA-Z0-9.-]+(:[0-9]+)?([/?#][^\\s]*)?$')
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 600
+        && data.category is string && data.category.size() <= 30
+        && data.category in ['Web App', 'Portfolio', 'Tool', 'E-Commerce', 'Blog', 'Experiment']
+        && data.visibility is string && data.visibility.size() <= 10
+        && data.visibility in ['public', 'private']
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.role is string && data.role.size() <= 20
+        && data.role in ['owner', 'admin']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /websites/{websiteId} ---
+    match /websites/{websiteId} {
+      allow get: if isValidId(websiteId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || (isVerified() && existing().ownerId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(websiteId)
+        && isValidWebsite(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidWebsite(incoming())
+        && isVerified()
+        && isValidId(websiteId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'url', 'description', 'category', 'visibility', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'updatedAt'])
+        );
+
+      allow delete: if isVerified()
+        && isValidId(websiteId)
+        && isAdmin();
+    }
+
+    // --- Collection: /admins/{adminId} ---
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isBootstrappedOwner());
+      allow list: if false;
+
+      allow create: if isValidAdmin(incoming())
+        && isBootstrappedOwner()
+        && isValidId(adminId)
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isBootstrappedOwner() && isValidId(adminId);
+    }
+  }
+}
